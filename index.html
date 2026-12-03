@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; worker-src 'self'; connect-src 'self' https://graph.microsoft.com https://*.microsoftonline.com https://login.microsoft.com; frame-src https://*.microsoftonline.com https://login.microsoft.com; form-action 'self' https://*.microsoftonline.com https://login.microsoft.com; base-uri 'none'; object-src 'none'">
 <meta name="theme-color" content="#1D9E75">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -408,7 +409,7 @@ header{height:calc(var(--hh) + var(--sat));padding-top:var(--sat);background:var
 // ════════════════════════════════════════════════
 const CLIENT_ID = '405cc58b-abd1-44da-a6b8-6d26d044164e';
 const TENANT_ID = 'f0796f06-778d-4183-b5d9-4cce701de452';
-const SCOPES    = ['User.Read','Files.ReadWrite.All'];
+const SCOPES    = ['User.Read','Files.ReadWrite'];
 const GRAPH     = 'https://graph.microsoft.com/v1.0';
 const EXCEL_FOLDER = 'enjoint-directory';
 const EXCEL_FILE   = '事業所データ.xlsx';
@@ -1008,13 +1009,13 @@ function renderList(){
 
 function renderCard(f){
   const t = TYPES[f.type]||{label:f.type,color:'#6B7280',bg:'#f9fafb'};
-  const dis = (f.disabilities||[]).map(d=>`<span class="dis-chip">${d}</span>`).join('');
+  const dis = (f.disabilities||[]).map(d=>`<span class="dis-chip">${esc(d)}</span>`).join('');
   let meta=[];
   if(!NO_TRANSIT.has(f.type) && f['送迎']==='あり') meta.push('<span class="meta-tag">🚐 送迎あり</span>');
   if(!NO_TRANSIT.has(f.type) && f['送迎']==='要相談') meta.push('<span class="meta-tag">🚐 要相談</span>');
   if(f.type==='b' && f.avgWage) meta.push(`<span class="meta-tag">💴 工賃 ${numFmt(f.avgWage)}</span>`);
   if(f.type==='a' && f.avgSalary) meta.push(`<span class="meta-tag">💴 給与 ${numFmt(f.avgSalary)}</span>`);
-  if(f.type==='tr' && f.employmentCount) meta.push(`<span class="meta-tag">✅ 就労実績 ${f.employmentCount}件</span>`);
+  if(f.type==='tr' && f.employmentCount) meta.push(`<span class="meta-tag">✅ 就労実績 ${esc(f.employmentCount)}件</span>`);
   if(f.type==='jt' && f.jtRetentionRate) meta.push(`<span class="meta-tag">📈 定着率 ${esc(f.jtRetentionRate)}%</span>`);
   if(f.type==='lc' && f.lcMedical==='可') meta.push('<span class="meta-tag">🩺 医療的ケア可</span>');
   if(f.type==='lc' && f.lcBath==='あり') meta.push('<span class="meta-tag">🛁 入浴あり</span>');
@@ -1024,7 +1025,7 @@ function renderCard(f){
   if(f.type==='cd' && f.withHd==='あり') meta.push('<span class="meta-tag">放デイ併設</span>');
   const ghTotal = f.type==='gh' ? ghCostTotal(f) : 0;
   if(f.type==='gh' && ghTotal) meta.push(`<span class="meta-tag">🏠 月${numFmt(ghTotal)}</span>`);
-  return `<div class="card" onclick="openDetail('${f.id}')">
+  return `<div class="card" onclick="openDetail('${escJs(f.id)}')">
     <div class="card-top">
       <span class="badge" style="background:${t.bg};color:${t.color}">${t.short||t.label}</span>
       <div class="card-name">${esc(f.name||'名称未設定')}</div>
@@ -1058,7 +1059,7 @@ function openDetail(id){
     </div>
     <div class="detail-name">${esc(f.name||'名称未設定')}</div>
     ${f.address?`<div class="detail-addr">📍 ${esc(f.address)}</div>`:''}
-    ${f.tel?`<div class="detail-addr detail-tel">📞 <a href="tel:${esc(f.tel)}">${esc(f.tel)}</a></div>`:''}
+    ${f.tel?`<div class="detail-addr detail-tel">📞 <a href="tel:${escAttr(f.tel)}">${esc(f.tel)}</a></div>`:''}
     ${dis?`<div class="chips-display" style="margin-top:10px">${dis}</div>`:''}
   </div>`;
 
@@ -1193,7 +1194,7 @@ function renderReviewsSection(facilityId){
         <div class="review-head">
           <span class="review-name">${esc(r.reviewerName||'匿名')}</span>
           <span class="review-date">${esc(r.reviewDate||'')}</span>
-          <button class="review-del" onclick="handleDeleteReview('${r.reviewId}')">削除</button>
+          <button class="review-del" onclick="handleDeleteReview('${escJs(r.reviewId)}')">削除</button>
         </div>
         <div class="stars-display">${starsHtml(r.rating)}</div>
         ${r.comment?`<div class="review-comment">${esc(r.comment)}</div>`:''}
@@ -1211,7 +1212,7 @@ function renderReviewsSection(facilityId){
     <div class="form-group" style="margin-bottom:10px">
       <textarea class="form-textarea" id="rv-comment" placeholder="コメント（任意）" rows="3" style="min-height:64px"></textarea>
     </div>
-    <button class="btn-primary" style="width:100%" onclick="handleAddReview('${facilityId}')">投稿する</button>
+    <button class="btn-primary" style="width:100%" onclick="handleAddReview('${escJs(facilityId)}')">投稿する</button>
   </div>`;
   return html;
 }
@@ -1494,6 +1495,17 @@ function startVoice(fieldId){
 // ════════════════════════════════════════════════
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function escAttr(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// onclick="fn('...')" のように、HTML属性の中のJS文字列リテラルへ値を埋める用。
+// JS文字列としての脱出（\ と '）を潰してから、HTML属性としてエスケープする。
+function escJs(s){
+  return String(s==null?'':s)
+    .replace(/\\/g,'\\\\')
+    .replace(/'/g,"\\'")
+    .replace(/&/g,'&amp;')
+    .replace(/"/g,'&quot;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;');
+}
 
 // ════════════════════════════════════════════════
 // APP INIT
